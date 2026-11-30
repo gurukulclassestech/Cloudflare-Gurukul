@@ -265,25 +265,37 @@ At Gurukul Classes, we don't just prepare students for examinations; we prepare 
     "Course fees, batch timings and examination schedules are published by the institute and may change between academic terms. Admission is confirmed only after the institute verifies the application and records the applicable fee. Students are expected to attend regularly and follow institute discipline. Result and achievement information is published only after verification and consent. This website is a communication channel; it does not replace the institute's official notices.",
 };
 
+export const NAV_BATCH_SYNC_KEY = 'nav_test_portal_2026_11_v1_synced';
+
+export const TEST_PORTAL_NAV_ITEM: NavItem = {
+  id: 'h-test-portal',
+  label: 'Test Portal',
+  path: 'https://salar-test-portal-lake.vercel.app/',
+  location: 'header',
+  display_order: 4,
+  open_in_new_tab: true,
+};
+
 export const DEFAULT_NAV_ITEMS: NavItem[] = [
   { id: 'h-home', label: 'Home', path: '/', location: 'header', display_order: 0, open_in_new_tab: false },
   { id: 'h-about', label: 'About', path: '/about', location: 'header', display_order: 1, open_in_new_tab: false },
   { id: 'h-courses', label: 'Courses', path: '/courses', location: 'header', display_order: 2, open_in_new_tab: false },
   { id: 'h-exams', label: 'Exams', path: '/exams', location: 'header', display_order: 3, open_in_new_tab: false },
-  { id: 'h-lectures', label: 'Lectures', path: '/lectures', location: 'header', display_order: 4, open_in_new_tab: false },
-  { id: 'h-results', label: 'Results', path: '/results', location: 'header', display_order: 5, open_in_new_tab: false },
-  { id: 'h-faculty', label: 'Faculty', path: '/faculty', location: 'header', display_order: 6, open_in_new_tab: false },
+  TEST_PORTAL_NAV_ITEM,
+  { id: 'h-lectures', label: 'Lectures', path: '/lectures', location: 'header', display_order: 5, open_in_new_tab: false },
+  { id: 'h-results', label: 'Results', path: '/results', location: 'header', display_order: 6, open_in_new_tab: false },
+  { id: 'h-faculty', label: 'Faculty', path: '/faculty', location: 'header', display_order: 7, open_in_new_tab: false },
   {
     id: 'h-testimonials',
     label: 'Testimonials',
     path: '/testimonials',
     location: 'header',
-    display_order: 7,
+    display_order: 8,
     open_in_new_tab: false,
   },
-  { id: 'h-gallery', label: 'Gallery', path: '/gallery', location: 'header', display_order: 8, open_in_new_tab: false },
-  { id: 'h-blogs', label: 'Blogs', path: '/blogs', location: 'header', display_order: 9, open_in_new_tab: false },
-  { id: 'h-contact', label: 'Contact', path: '/contact', location: 'header', display_order: 10, open_in_new_tab: false },
+  { id: 'h-gallery', label: 'Gallery', path: '/gallery', location: 'header', display_order: 9, open_in_new_tab: false },
+  { id: 'h-blogs', label: 'Blogs', path: '/blogs', location: 'header', display_order: 10, open_in_new_tab: false },
+  { id: 'h-contact', label: 'Contact', path: '/contact', location: 'header', display_order: 11, open_in_new_tab: false },
   { id: 'f-courses', label: 'Courses', path: '/courses', location: 'footer', display_order: 0, open_in_new_tab: false },
   { id: 'f-exams', label: 'Exams', path: '/exams', location: 'footer', display_order: 1, open_in_new_tab: false },
   { id: 'f-lectures', label: 'Lectures', path: '/lectures', location: 'footer', display_order: 2, open_in_new_tab: false },
@@ -292,6 +304,42 @@ export const DEFAULT_NAV_ITEMS: NavItem[] = [
   { id: 'f-gallery', label: 'Gallery', path: '/gallery', location: 'footer', display_order: 5, open_in_new_tab: false },
   { id: 'f-contact', label: 'Contact', path: '/contact', location: 'footer', display_order: 6, open_in_new_tab: false },
 ];
+
+export function hasTestPortalNavItem(items: NavItem[]): boolean {
+  return items.some((n) => {
+    const p = (n.path || '').trim().toLowerCase();
+    const l = (n.label || '').trim().toLowerCase();
+    return (
+      n.id === TEST_PORTAL_NAV_ITEM.id ||
+      p.includes('salar-test-portal-lake.vercel.app') ||
+      l === 'test portal' ||
+      l === 'e-test portal' ||
+      l === 'e-testportal'
+    );
+  });
+}
+
+export function mergePendingNavItems(
+  dbItems: NavItem[] | null,
+  customizedModules: string[] = []
+): NavItem[] {
+  const isCustomized = customizedModules.includes('nav_items');
+  const hasData = dbItems !== null && (dbItems.length > 0 || isCustomized);
+  const base = hasData ? [...dbItems] : [...DEFAULT_NAV_ITEMS];
+
+  if (customizedModules.includes(NAV_BATCH_SYNC_KEY) || hasTestPortalNavItem(base)) {
+    return base.sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+  }
+
+  const examsItem = base.find(
+    (n) => n.location === 'header' && ((n.path || '').trim() === '/exams' || n.id === 'h-exams')
+  );
+  const insertOrder = examsItem ? Number(examsItem.display_order || 0) + 0.5 : TEST_PORTAL_NAV_ITEM.display_order;
+
+  return [...base, { ...TEST_PORTAL_NAV_ITEM, display_order: insertOrder }].sort(
+    (a, b) => Number(a.display_order || 0) - Number(b.display_order || 0)
+  );
+}
 
 export const DEFAULT_BANNER: Banner = {
   id: 'default-banner',

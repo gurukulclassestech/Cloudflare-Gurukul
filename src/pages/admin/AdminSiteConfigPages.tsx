@@ -18,6 +18,9 @@ import {
   DEFAULT_HOMEPAGE_SECTIONS,
   DEFAULT_NAV_ITEMS,
   DEFAULT_SITE_SETTINGS,
+  NAV_BATCH_SYNC_KEY,
+  TEST_PORTAL_NAV_ITEM,
+  hasTestPortalNavItem,
 } from '../../data/defaults';
 import {
   createDocRecord,
@@ -1289,12 +1292,56 @@ export function AdminNavigationPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const rows = await fetchCollection<NavItem>(
+      let rows = await fetchCollection<NavItem>(
         'nav_items',
         [where('location', 'in', ['header', 'footer'])],
         'display_order',
         'asc'
       );
+
+      if (!site.customized_modules?.includes(NAV_BATCH_SYNC_KEY)) {
+        if (rows.length > 0 && !hasTestPortalNavItem(rows)) {
+          const headerRows = rows
+            .filter((n) => n.location === 'header')
+            .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+          const examsIdx = headerRows.findIndex(
+            (n) => (n.path || '').trim() === '/exams' || n.id === 'h-exams'
+          );
+          const insertIdx = examsIdx >= 0 ? examsIdx + 1 : headerRows.length;
+          const nextHeader = [
+            ...headerRows.slice(0, insertIdx),
+            TEST_PORTAL_NAV_ITEM,
+            ...headerRows.slice(insertIdx),
+          ];
+          await setDocRecord('nav_items', TEST_PORTAL_NAV_ITEM.id, {
+            label: TEST_PORTAL_NAV_ITEM.label,
+            path: TEST_PORTAL_NAV_ITEM.path,
+            location: TEST_PORTAL_NAV_ITEM.location,
+            display_order: insertIdx,
+            open_in_new_tab: true,
+          });
+          await Promise.all(
+            nextHeader.map((nav, orderIdx) =>
+              nav.id === TEST_PORTAL_NAV_ITEM.id
+                ? Promise.resolve()
+                : updateDocRecord('nav_items', nav.id, { display_order: orderIdx })
+            )
+          );
+          await markModuleCustomized(['nav_items', NAV_BATCH_SYNC_KEY]);
+          await logAdminActivity('create', 'nav_items', 'Added Test Portal link to header navigation');
+          rows = await fetchCollection<NavItem>(
+            'nav_items',
+            [where('location', 'in', ['header', 'footer'])],
+            'display_order',
+            'asc'
+          );
+          await reloadSite();
+        } else if (rows.length > 0 || isCustomized) {
+          await markModuleCustomized(['nav_items', NAV_BATCH_SYNC_KEY]);
+          await reloadSite();
+        }
+      }
+
       setDbItems(rows);
     } catch (err) {
       setErrorMsg(unwrapFirestoreError(err, 'Could not load navigation links.'));
@@ -1309,7 +1356,7 @@ export function AdminNavigationPage() {
 
   const ensureMaterialized = async (): Promise<NavItem[]> => {
     if (dbItems.length > 0 || isCustomized) {
-      await markModuleCustomized('nav_items');
+      await markModuleCustomized(['nav_items', NAV_BATCH_SYNC_KEY]);
       return dbItems;
     }
     for (const nav of DEFAULT_NAV_ITEMS) {
@@ -1321,7 +1368,7 @@ export function AdminNavigationPage() {
         open_in_new_tab: Boolean(nav.open_in_new_tab),
       });
     }
-    await markModuleCustomized('nav_items');
+    await markModuleCustomized(['nav_items', NAV_BATCH_SYNC_KEY]);
     return DEFAULT_NAV_ITEMS;
   };
 
@@ -1345,7 +1392,7 @@ export function AdminNavigationPage() {
           open_in_new_tab: Boolean(nav.open_in_new_tab),
         });
       }
-      await markModuleCustomized('nav_items');
+      await markModuleCustomized(['nav_items', NAV_BATCH_SYNC_KEY]);
       await logAdminActivity('update', 'nav_items', 'Restored default navigation links');
       setConfirmRestore(false);
       await load();

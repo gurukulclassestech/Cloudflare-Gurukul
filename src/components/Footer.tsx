@@ -63,18 +63,32 @@ export function Footer() {
             {pt.title || 'Quick links'}
           </h3>
           <ul className="mt-4 space-y-2.5 text-sm">
-            {footerNav.map((item) => (
-              <li key={`${item.path}-${item.id}`}>
-                <Link
-                  to={item.path}
-                  target={item.open_in_new_tab ? '_blank' : undefined}
-                  rel={item.open_in_new_tab ? 'noreferrer' : undefined}
-                  className="transition hover:text-white"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            {footerNav.map((item) => {
+              const isExternal = /^https?:\/\//i.test(item.path);
+              return (
+                <li key={`${item.path}-${item.id}`}>
+                  {isExternal ? (
+                    <a
+                      href={item.path}
+                      target={item.open_in_new_tab !== false ? '_blank' : undefined}
+                      rel={item.open_in_new_tab !== false ? 'noopener noreferrer' : undefined}
+                      className="transition hover:text-white"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link
+                      to={item.path}
+                      target={item.open_in_new_tab ? '_blank' : undefined}
+                      rel={item.open_in_new_tab ? 'noreferrer' : undefined}
+                      className="transition hover:text-white"
+                    >
+                      {item.label}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

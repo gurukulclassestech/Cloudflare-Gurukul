@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ArrowRight, Mail, Menu, Phone, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, Mail, Menu, Phone, X } from 'lucide-react';
 import { useSite } from '../context/SiteContext';
 import { SafeImage } from './SafeImage';
 import type { SiteSettings } from '../types';
@@ -123,23 +123,41 @@ export function Header() {
                 className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-4"
                 aria-label="Mobile navigation"
               >
-                {headerNav.map((item) => (
-                  <NavLink
-                    key={`${item.path}-${item.id}`}
-                    to={item.path}
-                    end={item.path === '/'}
-                    target={item.open_in_new_tab ? '_blank' : undefined}
-                    rel={item.open_in_new_tab ? 'noreferrer' : undefined}
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `rounded-lg px-3 py-2.5 text-[15px] font-medium transition ${
-                        isActive ? 'bg-white/10 text-[#FFBE1B]' : 'text-white/85 hover:bg-white/5'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                ))}
+                {headerNav.map((item) => {
+                  const isExternal = /^https?:\/\//i.test(item.path);
+                  if (isExternal) {
+                    return (
+                      <a
+                        key={`${item.path}-${item.id}`}
+                        href={item.path}
+                        target={item.open_in_new_tab !== false ? '_blank' : undefined}
+                        rel={item.open_in_new_tab !== false ? 'noopener noreferrer' : undefined}
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center justify-between rounded-lg px-3 py-2.5 text-[15px] font-medium text-white/85 transition hover:bg-white/5 hover:text-[#FFBE1B]"
+                      >
+                        <span>{item.label}</span>
+                        <ExternalLink className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                      </a>
+                    );
+                  }
+                  return (
+                    <NavLink
+                      key={`${item.path}-${item.id}`}
+                      to={item.path}
+                      end={item.path === '/'}
+                      target={item.open_in_new_tab ? '_blank' : undefined}
+                      rel={item.open_in_new_tab ? 'noreferrer' : undefined}
+                      onClick={() => setMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `rounded-lg px-3 py-2.5 text-[15px] font-medium transition ${
+                          isActive ? 'bg-white/10 text-[#FFBE1B]' : 'text-white/85 hover:bg-white/5'
+                        }`
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  );
+                })}
               </nav>
 
               <div className="space-y-2 border-t border-white/10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -232,23 +250,40 @@ export function Header() {
               )}
             </Link>
 
-            <nav className="hidden items-center gap-1 xl:flex" aria-label="Main navigation">
-              {headerNav.map((item) => (
-                <NavLink
-                  key={`${item.path}-${item.id}`}
-                  to={item.path}
-                  end={item.path === '/'}
-                  target={item.open_in_new_tab ? '_blank' : undefined}
-                  rel={item.open_in_new_tab ? 'noreferrer' : undefined}
-                  className={({ isActive }) =>
-                    `shrink-0 whitespace-nowrap rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
-                      isActive ? 'text-[#FFBE1B]' : 'text-white/85 hover:text-white'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+            <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Main navigation">
+              {headerNav.map((item) => {
+                const isExternal = /^https?:\/\//i.test(item.path);
+                if (isExternal) {
+                  return (
+                    <a
+                      key={`${item.path}-${item.id}`}
+                      href={item.path}
+                      target={item.open_in_new_tab !== false ? '_blank' : undefined}
+                      rel={item.open_in_new_tab !== false ? 'noopener noreferrer' : undefined}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium text-white/85 transition-colors hover:text-[#FFBE1B]"
+                    >
+                      <span>{item.label}</span>
+                      <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
+                    </a>
+                  );
+                }
+                return (
+                  <NavLink
+                    key={`${item.path}-${item.id}`}
+                    to={item.path}
+                    end={item.path === '/'}
+                    target={item.open_in_new_tab ? '_blank' : undefined}
+                    rel={item.open_in_new_tab ? 'noreferrer' : undefined}
+                    className={({ isActive }) =>
+                      `shrink-0 whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition-colors ${
+                        isActive ? 'text-[#FFBE1B]' : 'text-white/85 hover:text-white'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                );
+              })}
             </nav>
 
             <div className="flex shrink-0 items-center gap-2">

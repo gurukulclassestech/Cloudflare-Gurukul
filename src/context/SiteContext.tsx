@@ -3,9 +3,9 @@ import { where } from 'firebase/firestore';
 import {
   DEFAULT_BANNER,
   DEFAULT_HOMEPAGE_SECTIONS,
-  DEFAULT_NAV_ITEMS,
   DEFAULT_PAGE_TEXTS,
   DEFAULT_SITE_SETTINGS,
+  mergePendingNavItems,
 } from '../data/defaults';
 import {
   fetchAllPageTexts,
@@ -180,13 +180,9 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
       : DEFAULT_SITE_SETTINGS;
     const customized = Array.isArray(site.customized_modules) ? site.customized_modules : [];
 
-    const hasNavData = navRows !== null && (navRows.length > 0 || customized.includes('nav_items'));
-    const headerNav = hasNavData
-      ? navRows.filter((n) => n.location === 'header')
-      : DEFAULT_NAV_ITEMS.filter((i) => i.location === 'header');
-    const footerNav = hasNavData
-      ? navRows.filter((n) => n.location === 'footer')
-      : DEFAULT_NAV_ITEMS.filter((i) => i.location === 'footer');
+    const mergedNav = mergePendingNavItems(navRows, customized);
+    const headerNav = mergedNav.filter((n) => n.location === 'header');
+    const footerNav = mergedNav.filter((n) => n.location === 'footer');
 
     const sections =
       sectionRows !== null && (sectionRows.length > 0 || customized.includes('homepage_sections'))
