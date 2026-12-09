@@ -106,11 +106,13 @@ export function AdminLayout() {
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [togglingLock, setTogglingLock] = useState(false);
-  const [lockHud, setLockHud] = useState<{ active: boolean; visible: boolean } | null>(null);
+  const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [lockError, setLockError] = useState('');
 
   const toggleFrontendSeoLock = useCallback(async () => {
     if (togglingLock || !user || !isAdmin) return;
     setTogglingLock(true);
+    setLockError('');
     try {
       const latestDoc = await getSingleton<Record<string, unknown>>('site_settings', 'main').catch(
         () => null
@@ -133,11 +135,19 @@ export function AdminLayout() {
         nextLocked
           ? 'Enabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'
           : 'Disabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'
-      );
+      ).catch(() => undefined);
       await reloadSite();
-      setLockHud({ active: nextLocked, visible: true });
+      setLockModalOpen(true);
     } catch (err) {
-      console.error('Could not toggle frontend SEO lock:', err);
+      let msg = err instanceof Error ? err.message : 'Could not update frontend SEO lock.';
+      try {
+        const parsed = JSON.parse(msg) as { error?: string };
+        if (parsed?.error) msg = parsed.error;
+      } catch {
+        // plain string
+      }
+      setLockError(msg);
+      setLockModalOpen(true);
     } finally {
       setTogglingLock(false);
     }
@@ -146,22 +156,16 @@ export function AdminLayout() {
   useEffect(() => {
     if (!user || !isAdmin) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === 'l' || e.code === 'KeyL')) {
+      const isLKey = e.key.toLowerCase() === 'l' || e.code === 'KeyL';
+      if (((e.ctrlKey || e.metaKey) && e.shiftKey && isLKey) || (e.altKey && e.shiftKey && isLKey)) {
         e.preventDefault();
+        e.stopPropagation();
         toggleFrontendSeoLock();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [user, isAdmin, toggleFrontendSeoLock]);
-
-  useEffect(() => {
-    if (!lockHud?.visible) return;
-    const timer = window.setTimeout(() => {
-      setLockHud((prev) => (prev ? { ...prev, visible: false } : null));
-    }, 7000);
-    return () => window.clearTimeout(timer);
-  }, [lockHud]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -295,20 +299,30 @@ export function AdminLayout() {
           <p className="hidden text-xs font-medium text-slate-500 lg:block">
             Content management for {site.institute_name}
           </p>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {site.seo_bill_lock_enabled && (
-              <Link
-                to="/admin/hidden-panel"
+              <button
+                type="button"
+                onClick={() => setLockModalOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
               >
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 <span>Frontend SEO Lock ON</span>
-              </Link>
+              </button>
             )}
             <span className="hidden text-xs text-slate-500 sm:block">{user.email}</span>
             <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">
               Admin
             </span>
+            <button
+              type="button"
+              onClick={() => setLockModalOpen(true)}
+              title="SEO Bill Lock Panel (Ctrl+Shift+L)"
+              aria-label="SEO Bill Lock Panel"
+              className="grid h-7 w-7 place-items-center rounded-md text-slate-300 transition hover:bg-slate-100 hover:text-[#122B5C]"
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             <Link
               to="/"
               target="_blank"
@@ -325,48 +339,120 @@ export function AdminLayout() {
         </main>
       </div>
 
-      {/* Ctrl + Shift + L Floating HUD Feedback */}
-      {lockHud?.visible && (
+      {/* Ctrl + Shift + L Hidden SEO Bill Lock Modal */}
+      {lockModalOpen && (
         <div
-          role="status"
-          className="fixed bottom-4 right-4 z-50 w-[min(92vw,24rem)] rounded-xl border border-slate-200 bg-[#122B5C] p-4 text-white shadow-2xl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Front-End SEO Bill Lock"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1D40]/60 p-4 backdrop-blur-xs"
+          onClick={() => setLockModalOpen(false)}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[#FFBE1B]" aria-hidden="true" />
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#FFBE1B]">
-                {lockHud.active ? 'Frontend SEO Lock Activated' : 'Frontend Lock Removed'}
-              </p>
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 bg-[#122B5C] px-5 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#FFBE1B] text-[#122B5C]">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#FFBE1B]">
+                    Shortcut: Ctrl + Shift + L
+                  </p>
+                  <h2 className="text-base font-extrabold">
+                    Front-End SEO Bill Lock
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLockModalOpen(false)}
+                className="rounded-lg p-1 text-white/70 hover:bg-white/10 hover:text-white"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setLockHud((prev) => (prev ? { ...prev, visible: false } : null))}
-              className="text-white/60 hover:text-white"
-              aria-label="Dismiss notification"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-white/85">
-            {lockHud.active
-              ? `Public website is now showing the SEO Bill Pending screen (₹${(site.seo_bill_base_amount ?? 1500).toLocaleString('en-IN')} + ${site.seo_bill_gst_percent ?? 18}% GST).`
-              : 'Public coaching website is restored to normal live view.'}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link
-              to="/admin/hidden-panel"
-              onClick={() => setLockHud((prev) => (prev ? { ...prev, visible: false } : null))}
-              className="rounded-lg bg-[#FFBE1B] px-3 py-1.5 text-[11px] font-bold text-[#122B5C] hover:brightness-95"
-            >
-              Open Hidden Billing Panel
-            </Link>
-            <button
-              type="button"
-              onClick={toggleFrontendSeoLock}
-              className="rounded-lg border border-white/25 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/10"
-            >
-              {lockHud.active ? 'Unlock Now (Ctrl+Shift+L)' : 'Re-lock (Ctrl+Shift+L)'}
-            </button>
+
+            <div className="space-y-4 p-5">
+              <div
+                className={`rounded-xl border p-4 ${
+                  site.seo_bill_lock_enabled
+                    ? 'border-amber-300 bg-amber-50/70'
+                    : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[#122B5C]">
+                  Status:{' '}
+                  <span className={site.seo_bill_lock_enabled ? 'text-amber-800' : 'text-emerald-700'}>
+                    {site.seo_bill_lock_enabled
+                      ? 'LOCKED — Showing Pending Bill on Front-End'
+                      : 'UNLOCKED — Normal Website Live'}
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  {site.seo_bill_title || 'SEO & Google Search Console Bill Pending'}:{' '}
+                  <strong className="tabular-nums text-[#122B5C]">
+                    ₹{(site.seo_bill_base_amount ?? 1500).toLocaleString('en-IN')} +{' '}
+                    {site.seo_bill_gst_percent ?? 18}% GST = ₹
+                    {(
+                      (site.seo_bill_base_amount ?? 1500) +
+                      Math.round(
+                        ((site.seo_bill_base_amount ?? 1500) * (site.seo_bill_gst_percent ?? 18)) /
+                          100
+                      )
+                    ).toLocaleString('en-IN')}
+                  </strong>{' '}
+                  ({site.seo_bill_paid_count ?? 1} Paid · {site.seo_bill_remaining_count ?? 4}{' '}
+                  Remaining)
+                </p>
+              </div>
+
+              {lockError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  {lockError}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={togglingLock}
+                  onClick={toggleFrontendSeoLock}
+                  className={`w-full rounded-lg px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-60 ${
+                    site.seo_bill_lock_enabled
+                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                      : 'bg-[#122B5C] text-[#FFBE1B] hover:opacity-90'
+                  }`}
+                >
+                  {togglingLock
+                    ? 'Updating...'
+                    : site.seo_bill_lock_enabled
+                      ? 'Unlock Front-End (Restore Normal Site)'
+                      : 'Lock Front-End Now (Show ₹1,500 + 18% GST)'}
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/"
+                    target="_blank"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#122B5C] hover:bg-slate-50"
+                  >
+                    <span>Preview Front-End</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to="/admin/hidden-panel"
+                    onClick={() => setLockModalOpen(false)}
+                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#122B5C] hover:bg-slate-50"
+                  >
+                    Edit Bill &amp; Search Console
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

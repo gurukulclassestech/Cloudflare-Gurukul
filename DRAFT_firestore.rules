@@ -81,7 +81,10 @@ service cloud.firestore {
           'header_bg_color', 'header_text_color',
           'footer_about', 'footer_copyright',
           'facebook_url', 'instagram_url', 'youtube_url', 'twitter_url',
-          'seo_title', 'seo_description', 'seo_keywords', 'og_image_url',
+          'seo_title', 'seo_description', 'seo_keywords', 'og_image_url', 'google_site_verification',
+          'seo_bill_lock_enabled', 'seo_bill_title', 'seo_bill_message',
+          'seo_bill_base_amount', 'seo_bill_gst_percent', 'seo_bill_upi_id',
+          'seo_bill_qr_url', 'seo_bill_paid_count', 'seo_bill_remaining_count',
           'popup_enabled', 'popup_title', 'popup_body', 'popup_cta_label', 'popup_cta_link',
           'popup_submit_label', 'popup_image_url', 'popup_delay_seconds', 'popup_frequency',
           'popup_show_parent_name', 'popup_show_email', 'popup_show_class',
@@ -110,6 +113,16 @@ service cloud.firestore {
         optStr(data, 'map_link', 1000) &&
         optStr(data, 'seo_description', 320) &&
         optStr(data, 'og_image_url', 250000) &&
+        optStr(data, 'google_site_verification', 160) &&
+        optBool(data, 'seo_bill_lock_enabled') &&
+        optStr(data, 'seo_bill_title', 160) &&
+        optStr(data, 'seo_bill_message', 600) &&
+        optNum(data, 'seo_bill_base_amount') &&
+        optNum(data, 'seo_bill_gst_percent') &&
+        optStr(data, 'seo_bill_upi_id', 120) &&
+        optStr(data, 'seo_bill_qr_url', 250000) &&
+        optNum(data, 'seo_bill_paid_count') &&
+        optNum(data, 'seo_bill_remaining_count') &&
         optStr(data, 'popup_body', 500) &&
         optStr(data, 'popup_image_url', 250000) &&
         optNum(data, 'popup_delay_seconds') &&
@@ -426,6 +439,26 @@ service cloud.firestore {
         (!('updated_at' in data) || data.updated_at is timestamp);
     }
 
+    function isValidSeoBillingVault(data) {
+      return data.keys().hasAll(['pin_hash', 'package_title', 'milestones', 'updated_at']) &&
+        data.keys().hasOnly([
+          'pin_hash', 'package_title', 'search_console_property',
+          'upi_id', 'upi_name', 'payment_qr_url', 'notes', 'milestones', 'updated_at'
+        ]) &&
+        reqStr(data, 'pin_hash', 16, 128) &&
+        reqStr(data, 'package_title', 2, 160) &&
+        optStr(data, 'search_console_property', 300) &&
+        optStr(data, 'upi_id', 120) &&
+        optStr(data, 'upi_name', 120) &&
+        optStr(data, 'payment_qr_url', 250000) &&
+        optStr(data, 'notes', 2000) &&
+        data.milestones is list &&
+        data.milestones.size() >= 1 &&
+        data.milestones.size() <= 20 &&
+        data.milestones[0] is map &&
+        data.updated_at is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Connection check probe
@@ -614,6 +647,14 @@ service cloud.firestore {
       allow list: if existing().title is string || isBootstrappedAdmin();
       allow create, update: if isSignedIn() && isValidId(pageId) && isValidPageText(incoming()) && isAdmin();
       allow delete: if isSignedIn() && isValidId(pageId) && isAdmin();
+    }
+
+    // Hidden SEO Billing & Search Console Vault (Admin-only)
+    match /seo_billing/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create, update: if isSignedIn() && isValidId(docId) && isAdmin() && isValidSeoBillingVault(incoming());
+      allow delete: if isSignedIn() && isValidId(docId) && isAdmin();
     }
   }
 }
