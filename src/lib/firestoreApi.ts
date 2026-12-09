@@ -19,9 +19,10 @@ import {
   DEFAULT_COURSE_CATEGORY_DESCRIPTIONS,
   DEFAULT_PAGE_TEXTS,
   DEFAULT_RESULT_CATEGORIES,
+  DEFAULT_SEO_LOCK_CONFIG,
   DEFAULT_SITE_SETTINGS,
 } from '../data/defaults';
-import type { PageText, PageTextKey } from '../types';
+import type { PageText, PageTextKey, SiteSettings } from '../types';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 
 const SYNC_CHANNEL_NAME = 'gurukul_cms_sync';
@@ -216,15 +217,6 @@ export function sanitizeSiteSettingsPayload(
     seo_keywords: str(merged.seo_keywords, 300),
     og_image_url: str(merged.og_image_url, 250000),
     google_site_verification: str(merged.google_site_verification, 160),
-    seo_bill_lock_enabled: Boolean(merged.seo_bill_lock_enabled),
-    seo_bill_title: str(merged.seo_bill_title, 160),
-    seo_bill_message: str(merged.seo_bill_message, 600),
-    seo_bill_base_amount: Math.max(0, Math.min(10000000, Number(merged.seo_bill_base_amount ?? 1500) || 0)),
-    seo_bill_gst_percent: Math.max(0, Math.min(100, Number(merged.seo_bill_gst_percent ?? 18) || 0)),
-    seo_bill_upi_id: str(merged.seo_bill_upi_id, 120),
-    seo_bill_qr_url: str(merged.seo_bill_qr_url, 250000),
-    seo_bill_paid_count: Math.max(0, Math.min(20, Number(merged.seo_bill_paid_count ?? 1) || 0)),
-    seo_bill_remaining_count: Math.max(0, Math.min(20, Number(merged.seo_bill_remaining_count ?? 4) || 0)),
     popup_enabled: Boolean(merged.popup_enabled),
     popup_title: str(merged.popup_title, 160),
     popup_body: str(merged.popup_body, 500),
@@ -283,6 +275,117 @@ export function sanitizePageTextPayload(
     extra_label_3: str(raw.extra_label_3 ?? def.extra_label_3 ?? '', 200),
     updated_at: serverTimestamp(),
   };
+}
+
+export type SeoLockOverlay = Pick<
+  SiteSettings,
+  | 'seo_bill_lock_enabled'
+  | 'seo_bill_title'
+  | 'seo_bill_message'
+  | 'seo_bill_base_amount'
+  | 'seo_bill_gst_percent'
+  | 'seo_bill_upi_id'
+  | 'seo_bill_qr_url'
+  | 'seo_bill_paid_count'
+  | 'seo_bill_remaining_count'
+>;
+
+export function parseSeoLockFromPageText(docData: Partial<PageText> | null): SeoLockOverlay {
+  if (!docData) {
+    return { ...DEFAULT_SEO_LOCK_CONFIG };
+  }
+  const countsRaw = String(docData.extra_label_3 || '').split('|');
+  const paidParsed = Number(countsRaw[0]);
+  const remParsed = Number(countsRaw[1]);
+  const baseParsed = Number(docData.extra_label_1);
+  const gstParsed = Number(docData.extra_label_2);
+
+  return {
+    seo_bill_lock_enabled: docData.eyebrow === 'LOCKED',
+    seo_bill_title: docData.title || DEFAULT_SEO_LOCK_CONFIG.seo_bill_title,
+    seo_bill_message: docData.description || DEFAULT_SEO_LOCK_CONFIG.seo_bill_message,
+    seo_bill_base_amount:
+      docData.extra_label_1 !== undefined && docData.extra_label_1 !== '' && Number.isFinite(baseParsed)
+        ? Math.max(0, baseParsed)
+        : DEFAULT_SEO_LOCK_CONFIG.seo_bill_base_amount,
+    seo_bill_gst_percent:
+      docData.extra_label_2 !== undefined && docData.extra_label_2 !== '' && Number.isFinite(gstParsed)
+        ? Math.max(0, Math.min(100, gstParsed))
+        : DEFAULT_SEO_LOCK_CONFIG.seo_bill_gst_percent,
+    seo_bill_upi_id: docData.secondary_eyebrow || '',
+    seo_bill_qr_url: docData.secondary_description || docData.empty_description || '',
+    seo_bill_paid_count:
+      countsRaw.length >= 2 && Number.isFinite(paidParsed)
+        ? Math.max(0, paidParsed)
+        : DEFAULT_SEO_LOCK_CONFIG.seo_bill_paid_count,
+    seo_bill_remaining_count:
+      countsRaw.length >= 2 && Number.isFinite(remParsed)
+        ? Math.max(0, remParsed)
+        : DEFAULT_SEO_LOCK_CONFIG.seo_bill_remaining_count,
+  };
+}
+
+export async function getSeoLockConfig(): Promise<SeoLockOverlay> {
+  const docData = await getSingleton<PageText>('page_texts', 'seo_lock').catch(() => null);
+  return parseSeoLockFromPageText(docData);
+}
+
+export async function saveSeoLockConfig(partial: Partial<SeoLockOverlay>): Promise<SeoLockOverlay> {
+  const current = await getSeoLockConfig();
+  const rawQr = String(partial.seo_bill_qr_url ?? current.seo_bill_qr_url ?? '').trim();
+  const safeQr = rawQr.length <= 1000 ? rawQr : '';
+
+  const next: SeoLockOverlay = {
+    seo_bill_lock_enabled:
+      typeof partial.seo_bill_lock_enabled === 'boolean'
+        ? partial.seo_bill_lock_enabled
+        : current.seo_bill_lock_enabled,
+    seo_bill_title:
+      String(partial.seo_bill_title ?? current.seo_bill_title).trim().slice(0, 220) ||
+      DEFAULT_SEO_LOCK_CONFIG.seo_bill_title,
+    seo_bill_message: String(partial.seo_bill_message ?? current.seo_bill_message)
+      .trim()
+      .slice(0, 1000),
+    seo_bill_base_amount: Math.max(
+      0,
+      Math.min(10000000, Number(partial.seo_bill_base_amount ?? current.seo_bill_base_amount) || 0)
+    ),
+    seo_bill_gst_percent: Math.max(
+      0,
+      Math.min(100, Number(partial.seo_bill_gst_percent ?? current.seo_bill_gst_percent) || 0)
+    ),
+    seo_bill_upi_id: String(partial.seo_bill_upi_id ?? current.seo_bill_upi_id)
+      .trim()
+      .slice(0, 120),
+    seo_bill_qr_url: safeQr,
+    seo_bill_paid_count: Math.max(
+      0,
+      Math.min(20, Number(partial.seo_bill_paid_count ?? current.seo_bill_paid_count) || 0)
+    ),
+    seo_bill_remaining_count: Math.max(
+      0,
+      Math.min(20, Number(partial.seo_bill_remaining_count ?? current.seo_bill_remaining_count) || 0)
+    ),
+  };
+
+  const payload: Record<string, unknown> = {
+    eyebrow: next.seo_bill_lock_enabled ? 'LOCKED' : 'UNLOCKED',
+    title: next.seo_bill_title,
+    description: next.seo_bill_message,
+    secondary_eyebrow: next.seo_bill_upi_id,
+    secondary_title: '',
+    secondary_description: safeQr,
+    cta_label: '',
+    cta_link: '',
+    empty_title: '',
+    empty_description: safeQr.slice(0, 600),
+    extra_label_1: String(next.seo_bill_base_amount),
+    extra_label_2: String(next.seo_bill_gst_percent),
+    extra_label_3: `${next.seo_bill_paid_count}|${next.seo_bill_remaining_count}`,
+  };
+
+  await setSingleton('page_texts', 'seo_lock', payload);
+  return next;
 }
 
 function sortRows<T extends { id: string }>(

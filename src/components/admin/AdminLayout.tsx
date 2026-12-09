@@ -37,10 +37,9 @@ import type { ComponentType } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
 import {
-  getSingleton,
+  getSeoLockConfig,
   logAdminActivity,
-  sanitizeSiteSettingsPayload,
-  setSingleton,
+  saveSeoLockConfig,
 } from '../../lib/firestoreApi';
 
 interface AdminNavItem {
@@ -114,24 +113,25 @@ export function AdminLayout() {
     setTogglingLock(true);
     setLockError('');
     try {
-      const latestDoc = await getSingleton<Record<string, unknown>>('site_settings', 'main').catch(
-        () => null
-      );
+      const current = await getSeoLockConfig().catch(() => null);
       const currentLocked = Boolean(
-        latestDoc && 'seo_bill_lock_enabled' in latestDoc
-          ? latestDoc.seo_bill_lock_enabled
-          : site.seo_bill_lock_enabled
+        current ? current.seo_bill_lock_enabled : site.seo_bill_lock_enabled
       );
       const nextLocked = !currentLocked;
-      const payload = sanitizeSiteSettingsPayload({
-        ...(site as unknown as Record<string, unknown>),
-        ...(latestDoc || {}),
+      await saveSeoLockConfig({
         seo_bill_lock_enabled: nextLocked,
+        seo_bill_title: site.seo_bill_title || current?.seo_bill_title,
+        seo_bill_message: site.seo_bill_message || current?.seo_bill_message,
+        seo_bill_base_amount: site.seo_bill_base_amount ?? current?.seo_bill_base_amount,
+        seo_bill_gst_percent: site.seo_bill_gst_percent ?? current?.seo_bill_gst_percent,
+        seo_bill_upi_id: site.seo_bill_upi_id || site.upi_id || current?.seo_bill_upi_id,
+        seo_bill_qr_url: site.seo_bill_qr_url || site.payment_qr_url || current?.seo_bill_qr_url,
+        seo_bill_paid_count: site.seo_bill_paid_count ?? current?.seo_bill_paid_count,
+        seo_bill_remaining_count: site.seo_bill_remaining_count ?? current?.seo_bill_remaining_count,
       });
-      await setSingleton('site_settings', 'main', payload);
       await logAdminActivity(
         'update',
-        'site_settings',
+        'page_texts',
         nextLocked
           ? 'Enabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'
           : 'Disabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'

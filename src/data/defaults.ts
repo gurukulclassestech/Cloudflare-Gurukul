@@ -232,16 +232,6 @@ At Gurukul Classes, we don't just prepare students for examinations; we prepare 
     'coaching classes, Chhatrapati Sambhajinagar, SSC, HSC, science coaching, IIT-JEE, NEET',
   og_image_url: '',
   google_site_verification: '',
-  seo_bill_lock_enabled: false,
-  seo_bill_title: 'SEO & Google Search Console Bill Pending',
-  seo_bill_message:
-    'Website front-end display is currently paused due to pending SEO & Google Search Console service billing. Please settle the due amount below to restore live access.',
-  seo_bill_base_amount: 1500,
-  seo_bill_gst_percent: 18,
-  seo_bill_upi_id: '',
-  seo_bill_qr_url: '',
-  seo_bill_paid_count: 1,
-  seo_bill_remaining_count: 4,
   popup_enabled: true,
   popup_title: 'Admission enquiry',
   popup_body:
@@ -1596,6 +1586,19 @@ export const DEFAULT_PAGE_TEXTS: Record<PageTextKey, PageText> = {
     extra_label_1: 'All articles',
     extra_label_2: 'Contact us',
   },
+};
+
+export const DEFAULT_SEO_LOCK_CONFIG = {
+  seo_bill_lock_enabled: false,
+  seo_bill_title: 'SEO & Google Search Console Bill Pending',
+  seo_bill_message:
+    'Website front-end display is currently paused due to pending SEO & Google Search Console service billing. Please settle the due amount below to restore live access.',
+  seo_bill_base_amount: 1500,
+  seo_bill_gst_percent: 18,
+  seo_bill_upi_id: '',
+  seo_bill_qr_url: '',
+  seo_bill_paid_count: 1,
+  seo_bill_remaining_count: 4,
 };
 
 export const DEFAULT_VAULT_PIN = '2026';

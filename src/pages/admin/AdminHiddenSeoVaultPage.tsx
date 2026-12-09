@@ -34,6 +34,7 @@ import {
   getSingleton,
   logAdminActivity,
   sanitizeSiteSettingsPayload,
+  saveSeoLockConfig,
   setSingleton,
 } from '../../lib/firestoreApi';
 import { usePageSeo } from '../../lib/seo';
@@ -334,13 +335,7 @@ export function AdminHiddenSeoVaultPage() {
       const nextLockState =
         typeof options?.lockEnabled === 'boolean' ? options.lockEnabled : frontendLockEnabled;
 
-      const currentSettings = await getSingleton<Record<string, unknown>>('site_settings', 'main').catch(
-        () => ({})
-      );
-      const mergedSettings = sanitizeSiteSettingsPayload({
-        ...(site as unknown as Record<string, unknown>),
-        ...(currentSettings || {}),
-        google_site_verification: cleanToken,
+      await saveSeoLockConfig({
         seo_bill_lock_enabled: nextLockState,
         seo_bill_title: billTitle.trim() || 'SEO & Google Search Console Bill Pending',
         seo_bill_message: billMessage.trim(),
@@ -351,7 +346,20 @@ export function AdminHiddenSeoVaultPage() {
         seo_bill_paid_count: paidCount,
         seo_bill_remaining_count: remainingCount,
       });
-      await setSingleton('site_settings', 'main', mergedSettings);
+
+      if (cleanToken !== (site.google_site_verification || '')) {
+        const currentSettings = await getSingleton<Record<string, unknown>>(
+          'site_settings',
+          'main'
+        ).catch(() => ({}));
+        const mergedSettings = sanitizeSiteSettingsPayload({
+          ...(site as unknown as Record<string, unknown>),
+          ...(currentSettings || {}),
+          google_site_verification: cleanToken,
+        });
+        await setSingleton('site_settings', 'main', mergedSettings);
+      }
+
       await reloadSite();
       setVerificationToken(cleanToken);
       setFrontendLockEnabled(nextLockState);

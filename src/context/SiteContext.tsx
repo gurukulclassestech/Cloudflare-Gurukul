@@ -12,6 +12,7 @@ import {
   fetchCollection,
   getSingleton,
   onContentUpdated,
+  parseSeoLockFromPageText,
   subscribeCollection,
   subscribePageTexts,
   subscribeSingleton,
@@ -41,6 +42,7 @@ const SiteContext = createContext<SiteContextValue | null>(null);
 
 export function SiteProvider({ children }: { children: React.ReactNode }) {
   const [settingsDoc, setSettingsDoc] = useState<SiteSettings | null>(null);
+  const [seoLockDoc, setSeoLockDoc] = useState<Partial<PageText> | null>(null);
   const [navRows, setNavRows] = useState<NavItem[] | null>(null);
   const [sectionRows, setSectionRows] = useState<HomepageSection[] | null>(null);
   const [bannerRows, setBannerRows] = useState<Banner[] | null>(null);
@@ -49,30 +51,33 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
 
   const reloadSite = useCallback(async () => {
     try {
-      const [nextSettings, nextNav, nextSections, nextBanners, nextPageTexts] = await Promise.all([
-        getSingleton<SiteSettings>('site_settings', 'main').catch(() => null),
-        fetchCollection<NavItem>(
-          'nav_items',
-          [where('location', 'in', ['header', 'footer'])],
-          'display_order',
-          'asc'
-        ).catch(() => null),
-        fetchCollection<HomepageSection>(
-          'homepage_sections',
-          [where('is_visible', '==', true)],
-          'display_order',
-          'asc'
-        ).catch(() => null),
-        fetchCollection<Banner>(
-          'banners',
-          [where('is_active', '==', true)],
-          'display_order',
-          'asc'
-        ).catch(() => null),
-        fetchAllPageTexts().catch(() => null),
-      ]);
+      const [nextSettings, nextSeoLock, nextNav, nextSections, nextBanners, nextPageTexts] =
+        await Promise.all([
+          getSingleton<SiteSettings>('site_settings', 'main').catch(() => null),
+          getSingleton<PageText>('page_texts', 'seo_lock').catch(() => null),
+          fetchCollection<NavItem>(
+            'nav_items',
+            [where('location', 'in', ['header', 'footer'])],
+            'display_order',
+            'asc'
+          ).catch(() => null),
+          fetchCollection<HomepageSection>(
+            'homepage_sections',
+            [where('is_visible', '==', true)],
+            'display_order',
+            'asc'
+          ).catch(() => null),
+          fetchCollection<Banner>(
+            'banners',
+            [where('is_active', '==', true)],
+            'display_order',
+            'asc'
+          ).catch(() => null),
+          fetchAllPageTexts().catch(() => null),
+        ]);
 
       if (nextSettings !== null) setSettingsDoc(nextSettings);
+      if (nextSeoLock !== null) setSeoLockDoc(nextSeoLock);
       if (nextNav !== null) setNavRows(nextNav);
       if (nextSections !== null) setSectionRows(nextSections);
       if (nextBanners !== null) setBannerRows(nextBanners);
@@ -87,7 +92,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
     const markSettled = (key: string) => {
       if (!settledKeys.has(key)) {
         settledKeys.add(key);
-        if (settledKeys.size >= 5) setLoading(false);
+        if (settledKeys.size >= 6) setLoading(false);
       }
     };
 
@@ -100,6 +105,15 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
           markSettled('site_settings');
         },
         () => markSettled('site_settings')
+      ),
+      subscribeSingleton<PageText>(
+        'page_texts',
+        'seo_lock',
+        (doc) => {
+          setSeoLockDoc(doc);
+          markSettled('seo_lock');
+        },
+        () => markSettled('seo_lock')
       ),
       subscribeCollection<NavItem>(
         'nav_items',
@@ -175,9 +189,11 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
   }, [reloadSite]);
 
   const value = useMemo<SiteContextValue>(() => {
-    const site: SiteSettings = settingsDoc
-      ? { ...DEFAULT_SITE_SETTINGS, ...settingsDoc }
-      : DEFAULT_SITE_SETTINGS;
+    const seoLockOverlay = parseSeoLockFromPageText(seoLockDoc);
+    const site: SiteSettings = {
+      ...(settingsDoc ? { ...DEFAULT_SITE_SETTINGS, ...settingsDoc } : DEFAULT_SITE_SETTINGS),
+      ...seoLockOverlay,
+    };
     const customized = Array.isArray(site.customized_modules) ? site.customized_modules : [];
 
     const mergedNav = mergePendingNavItems(navRows, customized);
@@ -214,7 +230,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
       loading,
       reloadSite,
     };
-  }, [settingsDoc, navRows, sectionRows, bannerRows, pageTextRows, loading, reloadSite]);
+  }, [settingsDoc, seoLockDoc, navRows, sectionRows, bannerRows, pageTextRows, loading, reloadSite]);
 
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;
 }
