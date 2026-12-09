@@ -6,20 +6,6 @@
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#122B5C" />
     <link rel="icon" type="image/png" href="/assets/gurukul/favicon.png" />
-    <link
-      rel="preload"
-      as="image"
-      type="image/webp"
-      href="/assets/gurukul/hero_banner_0.webp"
-      fetchpriority="high"
-    />
-    <link
-      rel="preload"
-      as="image"
-      type="image/webp"
-      href="/assets/gurukul/logo.webp"
-      fetchpriority="high"
-    />
     <title>Giri Sir's Gurukul Classes | Coaching in Chhatrapati Sambhajinagar</title>
     <meta
       name="description"
@@ -66,6 +52,55 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        var KEY = 'gurukul_module_recovery_v1';
+        var recovered = false;
+        function reloadOnce() {
+          if (recovered) return;
+          recovered = true;
+          try {
+            if (sessionStorage.getItem(KEY)) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) {}
+          var url = new URL(window.location.href);
+          url.searchParams.set('_v', String(Date.now()));
+          window.location.replace(url.toString());
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event && event.target;
+            if (
+              target &&
+              target.tagName === 'SCRIPT' &&
+              target.getAttribute &&
+              target.getAttribute('type') === 'module'
+            ) {
+              var src = target.getAttribute('src');
+              if (src && !src.includes('_v=')) {
+                import(/* @vite-ignore */ src + (src.includes('?') ? '&' : '?') + '_v=' + Date.now()).catch(reloadOnce);
+                return;
+              }
+              reloadOnce();
+            }
+          },
+          true
+        );
+        window.addEventListener('DOMContentLoaded', function () {
+          setTimeout(function () {
+            var root = document.getElementById('root');
+            if (root && root.childNodes.length === 0) {
+              reloadOnce();
+            } else {
+              try {
+                sessionStorage.removeItem(KEY);
+              } catch (e) {}
+            }
+          }, 3000);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

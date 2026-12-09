@@ -242,13 +242,16 @@ async function startServer() {
         etag: true,
       })
     );
+    app.use('/assets', (_req, res) => {
+      res.status(404).type('text/plain').send('Asset not found');
+    });
     app.use(
       express.static(distDir, {
         maxAge: '1h',
         etag: true,
         setHeaders(res, filePath) {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           }
         },
       })
