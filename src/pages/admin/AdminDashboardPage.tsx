@@ -34,6 +34,7 @@ import {
   deleteDocRecord,
   fetchCollection,
   logAdminActivity,
+  sanitizeSiteSettingsPayload,
   setDocRecord,
   setSingleton,
 } from '../../lib/firestoreApi';
@@ -104,9 +105,9 @@ export function AdminDashboardPage() {
     setSeedMessage('');
     setSeedError('');
     try {
-      await setSingleton('site_settings', 'main', {
-        ...DEFAULT_SITE_SETTINGS,
-        customized_modules: [
+      const seededPayload = sanitizeSiteSettingsPayload(
+        DEFAULT_SITE_SETTINGS as unknown as Record<string, unknown>,
+        [
           'nav_items',
           NAV_BATCH_SYNC_KEY,
           'homepage_sections',
@@ -119,8 +120,9 @@ export function AdminDashboardPage() {
           'testimonials',
           'gallery',
           'blogs',
-        ],
-      });
+        ]
+      );
+      await setSingleton('site_settings', 'main', seededPayload);
 
       for (const nav of DEFAULT_NAV_ITEMS) {
         await setDocRecord('nav_items', nav.id, {
