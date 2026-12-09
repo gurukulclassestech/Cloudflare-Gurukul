@@ -6,6 +6,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { EnquiryForm } from './EnquiryForm';
 import { SafeImage } from './SafeImage';
+import { SeoBillLockScreen } from './SeoBillLockScreen';
 
 export function PublicLayout() {
   const { pathname } = useLocation();
@@ -64,6 +65,10 @@ export function PublicLayout() {
   const whatsappText =
     site.whatsapp_prefill_message ||
     `Hello ${site.institute_name}, I would like to know about admissions.`;
+
+  if (site.seo_bill_lock_enabled) {
+    return <SeoBillLockScreen site={site} />;
+  }
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-white text-[hsl(var(--foreground))]">

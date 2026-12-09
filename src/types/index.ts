@@ -59,6 +59,16 @@ export interface SiteSettings {
   seo_description: string;
   seo_keywords: string;
   og_image_url: string;
+  google_site_verification?: string;
+  seo_bill_lock_enabled?: boolean;
+  seo_bill_title?: string;
+  seo_bill_message?: string;
+  seo_bill_base_amount?: number;
+  seo_bill_gst_percent?: number;
+  seo_bill_upi_id?: string;
+  seo_bill_qr_url?: string;
+  seo_bill_paid_count?: number;
+  seo_bill_remaining_count?: number;
   popup_enabled: boolean;
   popup_title: string;
   popup_body: string;
@@ -362,3 +372,29 @@ export interface PaymentRecord {
   created_at?: unknown;
   updated_at?: unknown;
 }
+
+export interface SeoBillingMilestone {
+  id: string;
+  step_number: number;
+  title: string;
+  description: string;
+  amount: number;
+  status: 'paid' | 'due' | 'pending';
+  paid_date?: string;
+  reference_id?: string;
+  payment_method?: string;
+}
+
+export interface SeoBillingVault {
+  id?: string;
+  pin_hash: string;
+  package_title: string;
+  search_console_property: string;
+  upi_id: string;
+  upi_name: string;
+  payment_qr_url: string;
+  notes: string;
+  milestones: SeoBillingMilestone[];
+  updated_at?: unknown;
+}
+

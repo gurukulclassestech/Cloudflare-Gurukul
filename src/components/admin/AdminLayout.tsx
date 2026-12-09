@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   LayoutList,
   LayoutTemplate,
+  Lock,
   LogOut,
   Menu,
   MessageSquareQuote,
@@ -31,9 +32,16 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { useCallback } from 'react';
 import type { ComponentType } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
+import {
+  getSingleton,
+  logAdminActivity,
+  sanitizeSiteSettingsPayload,
+  setSingleton,
+} from '../../lib/firestoreApi';
 
 interface AdminNavItem {
   label: string;
@@ -94,9 +102,66 @@ const ADMIN_NAV_GROUPS: Array<{ group: string; items: AdminNavItem[] }> = [
 
 export function AdminLayout() {
   const { user, isAdmin, loading, logout } = useAuth();
-  const { site } = useSite();
+  const { site, reloadSite } = useSite();
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [togglingLock, setTogglingLock] = useState(false);
+  const [lockHud, setLockHud] = useState<{ active: boolean; visible: boolean } | null>(null);
+
+  const toggleFrontendSeoLock = useCallback(async () => {
+    if (togglingLock || !user || !isAdmin) return;
+    setTogglingLock(true);
+    try {
+      const latestDoc = await getSingleton<Record<string, unknown>>('site_settings', 'main').catch(
+        () => null
+      );
+      const currentLocked = Boolean(
+        latestDoc && 'seo_bill_lock_enabled' in latestDoc
+          ? latestDoc.seo_bill_lock_enabled
+          : site.seo_bill_lock_enabled
+      );
+      const nextLocked = !currentLocked;
+      const payload = sanitizeSiteSettingsPayload({
+        ...(site as unknown as Record<string, unknown>),
+        ...(latestDoc || {}),
+        seo_bill_lock_enabled: nextLocked,
+      });
+      await setSingleton('site_settings', 'main', payload);
+      await logAdminActivity(
+        'update',
+        'site_settings',
+        nextLocked
+          ? 'Enabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'
+          : 'Disabled frontend SEO Bill Pending lock screen (Ctrl+Shift+L)'
+      );
+      await reloadSite();
+      setLockHud({ active: nextLocked, visible: true });
+    } catch (err) {
+      console.error('Could not toggle frontend SEO lock:', err);
+    } finally {
+      setTogglingLock(false);
+    }
+  }, [togglingLock, user, isAdmin, site, reloadSite]);
+
+  useEffect(() => {
+    if (!user || !isAdmin) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === 'l' || e.code === 'KeyL')) {
+        e.preventDefault();
+        toggleFrontendSeoLock();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, isAdmin, toggleFrontendSeoLock]);
+
+  useEffect(() => {
+    if (!lockHud?.visible) return;
+    const timer = window.setTimeout(() => {
+      setLockHud((prev) => (prev ? { ...prev, visible: false } : null));
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [lockHud]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -231,6 +296,15 @@ export function AdminLayout() {
             Content management for {site.institute_name}
           </p>
           <div className="ml-auto flex items-center gap-3">
+            {site.seo_bill_lock_enabled && (
+              <Link
+                to="/admin/hidden-panel"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+              >
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                <span>Frontend SEO Lock ON</span>
+              </Link>
+            )}
             <span className="hidden text-xs text-slate-500 sm:block">{user.email}</span>
             <span className="text-xs font-bold uppercase tracking-wide text-emerald-700">
               Admin
@@ -250,6 +324,52 @@ export function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Ctrl + Shift + L Floating HUD Feedback */}
+      {lockHud?.visible && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-50 w-[min(92vw,24rem)] rounded-xl border border-slate-200 bg-[#122B5C] p-4 text-white shadow-2xl"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#FFBE1B]" aria-hidden="true" />
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#FFBE1B]">
+                {lockHud.active ? 'Frontend SEO Lock Activated' : 'Frontend Lock Removed'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLockHud((prev) => (prev ? { ...prev, visible: false } : null))}
+              className="text-white/60 hover:text-white"
+              aria-label="Dismiss notification"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-white/85">
+            {lockHud.active
+              ? `Public website is now showing the SEO Bill Pending screen (₹${(site.seo_bill_base_amount ?? 1500).toLocaleString('en-IN')} + ${site.seo_bill_gst_percent ?? 18}% GST).`
+              : 'Public coaching website is restored to normal live view.'}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Link
+              to="/admin/hidden-panel"
+              onClick={() => setLockHud((prev) => (prev ? { ...prev, visible: false } : null))}
+              className="rounded-lg bg-[#FFBE1B] px-3 py-1.5 text-[11px] font-bold text-[#122B5C] hover:brightness-95"
+            >
+              Open Hidden Billing Panel
+            </Link>
+            <button
+              type="button"
+              onClick={toggleFrontendSeoLock}
+              className="rounded-lg border border-white/25 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/10"
+            >
+              {lockHud.active ? 'Unlock Now (Ctrl+Shift+L)' : 'Re-lock (Ctrl+Shift+L)'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

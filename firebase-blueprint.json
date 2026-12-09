@@ -50,6 +50,16 @@
         "seo_description": { "type": "string", "maxLength": 320 },
         "seo_keywords": { "type": "string", "maxLength": 300 },
         "og_image_url": { "type": "string", "maxLength": 250000 },
+        "google_site_verification": { "type": "string", "maxLength": 160 },
+        "seo_bill_lock_enabled": { "type": "boolean" },
+        "seo_bill_title": { "type": "string", "maxLength": 160 },
+        "seo_bill_message": { "type": "string", "maxLength": 600 },
+        "seo_bill_base_amount": { "type": "number" },
+        "seo_bill_gst_percent": { "type": "number" },
+        "seo_bill_upi_id": { "type": "string", "maxLength": 120 },
+        "seo_bill_qr_url": { "type": "string", "maxLength": 250000 },
+        "seo_bill_paid_count": { "type": "number" },
+        "seo_bill_remaining_count": { "type": "number" },
         "popup_enabled": { "type": "boolean" },
         "popup_title": { "type": "string", "maxLength": 160 },
         "popup_body": { "type": "string", "maxLength": 500 },
@@ -410,6 +420,23 @@
         "updated_at": { "type": "string", "format": "date-time" }
       },
       "required": ["eyebrow", "title", "description"]
+    },
+    "SeoBillingVault": {
+      "title": "SeoBillingVault",
+      "description": "Passcode-protected hidden SEO billing & Google Search Console vault.",
+      "type": "object",
+      "properties": {
+        "pin_hash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "package_title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "search_console_property": { "type": "string", "maxLength": 300 },
+        "upi_id": { "type": "string", "maxLength": 120 },
+        "upi_name": { "type": "string", "maxLength": 120 },
+        "payment_qr_url": { "type": "string", "maxLength": 250000 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "milestones": { "type": "array" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pin_hash", "package_title", "milestones", "updated_at"]
     }
   },
   "firestore": {
@@ -431,6 +458,7 @@
     "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Admin-managed student fee payment records" },
     "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Authorized admin users" },
     "/admin_activity/{activityId}": { "schema": { "$ref": "#/entities/AdminActivity" }, "description": "Admin activity audit log" },
-    "/page_texts/{pageId}": { "schema": { "$ref": "#/entities/PageText" }, "description": "Editable copy and labels for public pages and footer" }
+    "/page_texts/{pageId}": { "schema": { "$ref": "#/entities/PageText" }, "description": "Editable copy and labels for public pages and footer" },
+    "/seo_billing/{docId}": { "schema": { "$ref": "#/entities/SeoBillingVault" }, "description": "Admin-only locked SEO billing & Search Console vault" }
   }
 }

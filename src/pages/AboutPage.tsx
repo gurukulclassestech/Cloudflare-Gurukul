@@ -8,6 +8,7 @@ import {
 } from '../data/defaults';
 import { usePageSeo } from '../lib/seo';
 import { PageHeroBanner, RichInlineText, SectionHeader } from '../components/CommonUI';
+import { DirectorDeskSection } from '../components/DirectorDeskSection';
 import { SafeImage } from '../components/SafeImage';
 
 export function AboutPage() {
@@ -25,6 +26,9 @@ export function AboutPage() {
   const intro =
     sections.find((s) => s.key === 'intro') ||
     (hpCustomized ? undefined : DEFAULT_HOMEPAGE_SECTIONS.find((s) => s.key === 'intro'));
+  const directorDesk =
+    sections.find((s) => s.key === 'director_desk') ||
+    (hpCustomized ? undefined : DEFAULT_HOMEPAGE_SECTIONS.find((s) => s.key === 'director_desk'));
   const features =
     sections.find((s) => s.key === 'features') ||
     (hpCustomized ? undefined : DEFAULT_HOMEPAGE_SECTIONS.find((s) => s.key === 'features'));
@@ -129,6 +133,11 @@ export function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* From the Director's Desk */}
+      {directorDesk && directorDesk.is_visible !== false && (
+        <DirectorDeskSection section={directorDesk} hideAction />
+      )}
 
       {/* Dark Navy Mission Band */}
       {mission && (

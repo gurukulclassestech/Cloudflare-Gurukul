@@ -75,6 +75,15 @@ export function usePageSeo(
       upsertMeta('name', 'twitter:image', img);
     }
 
+    const rawVerification = (site.google_site_verification || '').trim();
+    if (rawVerification) {
+      const contentMatch = rawVerification.match(/content=["']([^"']+)["']/i);
+      const token = (contentMatch ? contentMatch[1] : rawVerification).trim();
+      if (token) {
+        upsertMeta('name', 'google-site-verification', token);
+      }
+    }
+
     const canonicalUrl = window.location.origin + window.location.pathname;
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertCanonical(canonicalUrl);

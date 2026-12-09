@@ -40,6 +40,7 @@ import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
 import { AdminPaymentsPage } from './pages/admin/AdminPaymentsPage';
 import { AdminAccountPage } from './pages/admin/AdminAccountPage';
 import { AdminPageTextsPage } from './pages/admin/AdminPageTextsPage';
+import { AdminHiddenSeoVaultPage } from './pages/admin/AdminHiddenSeoVaultPage';
 
 export default function App() {
   return (
@@ -116,6 +117,8 @@ export default function App() {
                 <Route path="admissions" element={<AdminEnquiriesPage kind="admissions" />} />
                 <Route path="payments" element={<AdminPaymentsPage />} />
                 <Route path="account" element={<AdminAccountPage />} />
+                <Route path="hidden-panel" element={<AdminHiddenSeoVaultPage />} />
+                <Route path="seo-vault" element={<AdminHiddenSeoVaultPage />} />
               </Route>
             </Routes>
           </BrowserRouter>

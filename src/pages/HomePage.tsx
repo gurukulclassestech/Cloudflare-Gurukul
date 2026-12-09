@@ -39,6 +39,7 @@ import {
 import { subscribePublished } from '../lib/firestoreApi';
 import { usePageSeo } from '../lib/seo';
 import { CampusSection } from '../components/CampusSection';
+import { DirectorDeskSection } from '../components/DirectorDeskSection';
 import {
   BlogCard,
   CardSkeletonGrid,
@@ -812,6 +813,9 @@ export function HomePage() {
 
           case 'intro':
             return <IntroSection key={section.id || section.key} section={section} />;
+
+          case 'director_desk':
+            return <DirectorDeskSection key={section.id || section.key} section={section} />;
 
           case 'courses':
             return (

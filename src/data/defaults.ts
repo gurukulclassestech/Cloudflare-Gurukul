@@ -9,6 +9,7 @@ import type {
   NavItem,
   PageText,
   PageTextKey,
+  SeoBillingVault,
   SiteSettings,
   StudentResult,
   Testimonial,
@@ -27,6 +28,7 @@ export const SITE_IMAGES = {
   galleryCampus: '/assets/gurukul/gallery_0.png',
   resultPoster: '/assets/gurukul/result_0.png',
   exam: '/assets/gurukul/study_group.png',
+  directorDesk: '/assets/gurukul/director_desk.webp',
 } as const;
 
 export const CLASS_LEVELS = [
@@ -229,6 +231,17 @@ At Gurukul Classes, we don't just prepare students for examinations; we prepare 
   seo_keywords:
     'coaching classes, Chhatrapati Sambhajinagar, SSC, HSC, science coaching, IIT-JEE, NEET',
   og_image_url: '',
+  google_site_verification: '',
+  seo_bill_lock_enabled: false,
+  seo_bill_title: 'SEO & Google Search Console Bill Pending',
+  seo_bill_message:
+    'Website front-end display is currently paused due to pending SEO & Google Search Console service billing. Please settle the due amount below to restore live access.',
+  seo_bill_base_amount: 1500,
+  seo_bill_gst_percent: 18,
+  seo_bill_upi_id: '',
+  seo_bill_qr_url: '',
+  seo_bill_paid_count: 1,
+  seo_bill_remaining_count: 4,
   popup_enabled: true,
   popup_title: 'Admission enquiry',
   popup_body:
@@ -358,6 +371,33 @@ export const DEFAULT_BANNER: Banner = {
   is_active: true,
 };
 
+export const HOMEPAGE_DIRECTOR_DESK_SYNC_KEY = 'homepage_director_desk_2026_12_v1_synced';
+
+export const DIRECTOR_DESK_SECTION: HomepageSection = {
+  id: 'sec-director-desk',
+  key: 'director_desk',
+  eyebrow: 'From the Director’s Desk',
+  title: 'Education – A Journey Towards Excellence',
+  subtitle: 'Prof. Pradip Giri · Founder & Director, Giri Sir’s Gurukul Classes',
+  body: `Education is not merely about acquiring knowledge or achieving academic success; it is about building a strong foundation for life. I strongly believe that education rests on several important pillars, such as knowledge, honesty, dedication, discipline, integrity, good values and self-confidence.
+
+At Giri Sir’s Gurukul Classes, our vision is not just to strengthen the academic foundation of every child but also to nurture these essential pillars of character and personality. We believe that every child possesses unique potential and hidden talents. Our responsibility as educators is to identify that potential, provide the right guidance and create an environment where every student can grow intellectually, emotionally and morally.
+
+We aspire to develop not just successful students but responsible citizens, confident individuals and good human beings who can make meaningful contributions to society.
+
+For us, education is not simply about preparing children for examinations; it is about preparing them for life.
+
+Because true success is not just about reaching the top; it is about becoming worthy of being there.
+
+That is why our motto is – "QUEST FOR EXCELLENCE!"`,
+  image_url: SITE_IMAGES.directorDesk,
+  button_label: 'About the institute',
+  button_link: '/about',
+  display_order: 4,
+  is_visible: true,
+  items: [],
+};
+
 export const DEFAULT_CAMPUS_SECTION: HomepageSection = {
   id: 'sec-campus',
   key: 'campus',
@@ -369,7 +409,7 @@ export const DEFAULT_CAMPUS_SECTION: HomepageSection = {
   image_url: '',
   button_label: '',
   button_link: '',
-  display_order: 5,
+  display_order: 6,
   is_visible: true,
   items: [
     {
@@ -446,6 +486,7 @@ export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSection[] = [
     is_visible: true,
     items: [],
   },
+  DIRECTOR_DESK_SECTION,
   {
     id: 'sec-courses',
     key: 'courses',
@@ -456,7 +497,7 @@ export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSection[] = [
     image_url: '',
     button_label: 'All courses',
     button_link: '/courses',
-    display_order: 4,
+    display_order: 5,
     is_visible: true,
     items: [],
   },
@@ -675,6 +716,38 @@ export const DEFAULT_HOMEPAGE_SECTIONS: HomepageSection[] = [
     items: [],
   },
 ];
+
+export function hasDirectorDeskSection(sections: HomepageSection[]): boolean {
+  return sections.some(
+    (s) => s.key === 'director_desk' || s.id === DIRECTOR_DESK_SECTION.id
+  );
+}
+
+export function mergePendingHomepageSections(
+  dbRows: HomepageSection[] | null,
+  customizedModules: string[] = [],
+  includeHidden = false
+): HomepageSection[] {
+  const isCustomized = customizedModules.includes('homepage_sections');
+  const hasData = dbRows !== null && (dbRows.length > 0 || isCustomized);
+  const base = hasData ? [...dbRows] : [...DEFAULT_HOMEPAGE_SECTIONS];
+
+  const isSynced = customizedModules.includes(HOMEPAGE_DIRECTOR_DESK_SYNC_KEY);
+  const needsDirectorDesk = !isSynced && !hasDirectorDeskSection(base);
+
+  let merged = base;
+  if (needsDirectorDesk) {
+    const intro = base.find((s) => s.key === 'intro');
+    const insertOrder = intro
+      ? Number(intro.display_order || 0) + 0.5
+      : DIRECTOR_DESK_SECTION.display_order;
+    merged = [...base, { ...DIRECTOR_DESK_SECTION, display_order: insertOrder }];
+  }
+
+  return merged
+    .filter((s) => includeHidden || s.is_visible !== false)
+    .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+}
 
 export const DEFAULT_COURSES: Course[] = [
   {
@@ -1524,4 +1597,90 @@ export const DEFAULT_PAGE_TEXTS: Record<PageTextKey, PageText> = {
     extra_label_2: 'Contact us',
   },
 };
+
+export const DEFAULT_VAULT_PIN = '2026';
+
+export async function hashVaultPin(pin: string): Promise<string> {
+  const normalized = pin.trim();
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const encoded = new TextEncoder().encode(`gurukul_seo_vault:${normalized}`);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv1a_${(hash >>> 0).toString(16).padStart(12, '0')}`;
+}
+
+export const DEFAULT_SEO_BILLING_VAULT: Omit<SeoBillingVault, 'pin_hash' | 'id' | 'updated_at'> = {
+  package_title: 'SEO & Google Search Console Billing Plan (1 Paid · 4 Remaining)',
+  search_console_property: 'https://search.google.com/search-console',
+  upi_id: '',
+  upi_name: "Giri Sir's Gurukul Classes — SEO & Search Console",
+  payment_qr_url: '',
+  notes: 'Milestone schedule: ₹1,500 + 18% GST per installment (1 paid, 4 remaining SEO & Search Console deliverables).',
+  milestones: [
+    {
+      id: 'seo-step-1',
+      step_number: 1,
+      title: 'On-Page SEO & Meta Tags Setup',
+      description: 'Title tags, meta descriptions, keywords, Open Graph & institute schema configured.',
+      amount: 1500,
+      status: 'paid',
+      paid_date: 'Advance Paid',
+      reference_id: 'STEP-1-SETTLED',
+      payment_method: 'UPI',
+    },
+    {
+      id: 'seo-step-2',
+      step_number: 2,
+      title: 'Google Search Console Verification & Sitemap',
+      description: 'Verify domain/meta tag in Search Console and submit /sitemap.xml & /robots.txt.',
+      amount: 1500,
+      status: 'due',
+      paid_date: '',
+      reference_id: '',
+      payment_method: '',
+    },
+    {
+      id: 'seo-step-3',
+      step_number: 3,
+      title: 'Search Indexing & Rich Course/Result Schema',
+      description: 'Submit key pages for Google indexing and configure rich search snippets.',
+      amount: 1500,
+      status: 'pending',
+      paid_date: '',
+      reference_id: '',
+      payment_method: '',
+    },
+    {
+      id: 'seo-step-4',
+      step_number: 4,
+      title: 'Local Sambhajinagar SEO & Speed Optimization',
+      description: 'Image optimization, mobile page speed tuning, and regional NEET/JEE search terms.',
+      amount: 1500,
+      status: 'pending',
+      paid_date: '',
+      reference_id: '',
+      payment_method: '',
+    },
+    {
+      id: 'seo-step-5',
+      step_number: 5,
+      title: 'Final Search Console Coverage Audit & Handover',
+      description: 'Full Search Console crawl health verification, sitemap coverage check & reporting.',
+      amount: 1500,
+      status: 'pending',
+      paid_date: '',
+      reference_id: '',
+      payment_method: '',
+    },
+  ],
+};
+
 

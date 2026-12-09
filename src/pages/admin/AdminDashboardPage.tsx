@@ -10,6 +10,7 @@ import {
   Inbox,
   IndianRupee,
   Loader2,
+  Lock,
   Newspaper,
 } from 'lucide-react';
 import { useSite } from '../../context/SiteContext';
@@ -24,7 +25,10 @@ import {
   DEFAULT_RESULTS,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TESTIMONIALS,
+  HOMEPAGE_DIRECTOR_DESK_SYNC_KEY,
+  NAV_BATCH_SYNC_KEY,
   REPRESENTATIVE_GALLERY,
+  RESULTS_BATCH_SYNC_KEY,
 } from '../../data/defaults';
 import {
   deleteDocRecord,
@@ -104,11 +108,14 @@ export function AdminDashboardPage() {
         ...DEFAULT_SITE_SETTINGS,
         customized_modules: [
           'nav_items',
+          NAV_BATCH_SYNC_KEY,
           'homepage_sections',
+          HOMEPAGE_DIRECTOR_DESK_SYNC_KEY,
           'banners',
           'courses',
           'exams',
           'results',
+          RESULTS_BATCH_SYNC_KEY,
           'testimonials',
           'gallery',
           'blogs',
@@ -203,6 +210,7 @@ export function AdminDashboardPage() {
     { label: 'Published courses', value: stats.courses, sub: 'Active batches', icon: BookOpen, to: '/admin/courses' },
     { label: 'Exam notices', value: stats.exams, sub: 'Published', icon: Calendar, to: '/admin/exams' },
     { label: 'Blog articles', value: stats.blogs, sub: 'Published', icon: Newspaper, to: '/admin/blogs' },
+    { label: 'SEO & Search Console', value: 'Locked', sub: 'Bill due · PIN protected', icon: Lock, to: '/admin/hidden-panel' },
   ];
 
   return (

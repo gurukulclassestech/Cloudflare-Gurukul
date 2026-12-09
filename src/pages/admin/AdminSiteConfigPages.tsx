@@ -18,8 +18,11 @@ import {
   DEFAULT_HOMEPAGE_SECTIONS,
   DEFAULT_NAV_ITEMS,
   DEFAULT_SITE_SETTINGS,
+  DIRECTOR_DESK_SECTION,
+  HOMEPAGE_DIRECTOR_DESK_SYNC_KEY,
   NAV_BATCH_SYNC_KEY,
   TEST_PORTAL_NAV_ITEM,
+  hasDirectorDeskSection,
   hasTestPortalNavItem,
 } from '../../data/defaults';
 import {
@@ -947,6 +950,18 @@ export function AdminSiteSettingsPage({ mode }: { mode: SettingsSectionMode }) {
               onChange={(url) => setField('og_image_url', url)}
               folder="seo"
             />
+            <div>
+              <label htmlFor="seo_gsc" className="mb-1 block text-xs font-semibold">
+                Google Search Console verification token (optional)
+              </label>
+              <input
+                id="seo_gsc"
+                className={INPUT_CLASS}
+                value={form.google_site_verification || ''}
+                onChange={(e) => setField('google_site_verification', e.target.value)}
+                placeholder="Paste verification content token for google-site-verification meta tag"
+              />
+            </div>
           </>
         )}
 
@@ -1738,6 +1753,7 @@ const SECTION_TYPE_LABELS: Record<string, string> = {
   hero: 'HERO AND ADMISSION BANNER',
   announcement: 'IMPORTANT ANNOUNCEMENT',
   intro: 'INTRODUCTION TO THE INSTITUTE',
+  director_desk: "FROM THE DIRECTOR'S DESK",
   courses: 'COURSES OFFERED',
   campus: 'CAMPUS AND STUDENT FACILITIES',
   features: 'WHY CHOOSE OUR INSTITUTE',
@@ -1781,12 +1797,56 @@ export function AdminHomepagePage() {
   const load = async () => {
     setLoading(true);
     try {
-      const rows = await fetchCollection<HomepageSection>(
+      let rows = await fetchCollection<HomepageSection>(
         'homepage_sections',
         [],
         'display_order',
         'asc'
       );
+
+      if (!site.customized_modules?.includes(HOMEPAGE_DIRECTOR_DESK_SYNC_KEY)) {
+        if (rows.length > 0 && !hasDirectorDeskSection(rows)) {
+          const ordered = [...rows].sort(
+            (a, b) => Number(a.display_order || 0) - Number(b.display_order || 0)
+          );
+          const introIdx = ordered.findIndex((s) => s.key === 'intro');
+          const insertIdx = introIdx >= 0 ? introIdx + 1 : ordered.length;
+          const nextSections = [
+            ...ordered.slice(0, insertIdx),
+            DIRECTOR_DESK_SECTION,
+            ...ordered.slice(insertIdx),
+          ];
+          await setDocRecord(
+            'homepage_sections',
+            DIRECTOR_DESK_SECTION.id,
+            sectionPayload({ ...DIRECTOR_DESK_SECTION, display_order: insertIdx + 1 })
+          );
+          await Promise.all(
+            nextSections.map((secItem, orderIdx) =>
+              secItem.id === DIRECTOR_DESK_SECTION.id
+                ? Promise.resolve()
+                : updateDocRecord('homepage_sections', secItem.id, { display_order: orderIdx + 1 })
+            )
+          );
+          await markModuleCustomized(['homepage_sections', HOMEPAGE_DIRECTOR_DESK_SYNC_KEY]);
+          await logAdminActivity(
+            'create',
+            'homepage_sections',
+            "Added From the Director's Desk homepage section"
+          );
+          rows = await fetchCollection<HomepageSection>(
+            'homepage_sections',
+            [],
+            'display_order',
+            'asc'
+          );
+          await reloadSite();
+        } else if (rows.length > 0 || isCustomized) {
+          await markModuleCustomized(['homepage_sections', HOMEPAGE_DIRECTOR_DESK_SYNC_KEY]);
+          await reloadSite();
+        }
+      }
+
       setDbSections(rows);
     } catch (err) {
       setErrorMsg(unwrapFirestoreError(err, 'Could not load homepage sections.'));
@@ -1818,13 +1878,13 @@ export function AdminHomepagePage() {
 
   const ensureMaterialized = async (): Promise<HomepageSection[]> => {
     if (dbSections.length > 0 || isCustomized) {
-      await markModuleCustomized('homepage_sections');
+      await markModuleCustomized(['homepage_sections', HOMEPAGE_DIRECTOR_DESK_SYNC_KEY]);
       return dbSections;
     }
     for (const sec of DEFAULT_HOMEPAGE_SECTIONS) {
       await setDocRecord('homepage_sections', sec.id, sectionPayload(sec));
     }
-    await markModuleCustomized('homepage_sections');
+    await markModuleCustomized(['homepage_sections', HOMEPAGE_DIRECTOR_DESK_SYNC_KEY]);
     return DEFAULT_HOMEPAGE_SECTIONS;
   };
 
@@ -1842,7 +1902,7 @@ export function AdminHomepagePage() {
       for (const sec of DEFAULT_HOMEPAGE_SECTIONS) {
         await setDocRecord('homepage_sections', sec.id, sectionPayload(sec));
       }
-      await markModuleCustomized('homepage_sections');
+      await markModuleCustomized(['homepage_sections', HOMEPAGE_DIRECTOR_DESK_SYNC_KEY]);
       await logAdminActivity('update', 'homepage_sections', 'Restored default homepage sections');
       setConfirmRestore(false);
       await load();

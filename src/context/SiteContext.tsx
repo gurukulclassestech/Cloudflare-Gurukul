@@ -2,9 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { where } from 'firebase/firestore';
 import {
   DEFAULT_BANNER,
-  DEFAULT_HOMEPAGE_SECTIONS,
   DEFAULT_PAGE_TEXTS,
   DEFAULT_SITE_SETTINGS,
+  mergePendingHomepageSections,
   mergePendingNavItems,
 } from '../data/defaults';
 import {
@@ -184,10 +184,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
     const headerNav = mergedNav.filter((n) => n.location === 'header');
     const footerNav = mergedNav.filter((n) => n.location === 'footer');
 
-    const sections =
-      sectionRows !== null && (sectionRows.length > 0 || customized.includes('homepage_sections'))
-        ? sectionRows
-        : DEFAULT_HOMEPAGE_SECTIONS;
+    const sections = mergePendingHomepageSections(sectionRows, customized);
 
     const banners =
       bannerRows !== null && (bannerRows.length > 0 || customized.includes('banners'))
