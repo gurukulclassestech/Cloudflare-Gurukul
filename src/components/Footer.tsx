@@ -157,9 +157,6 @@ export function Footer() {
             <Link to="/terms" className="hover:text-white">
               {pt.extra_label_1 || 'Terms & Conditions'}
             </Link>
-            <Link to="/admin" className="hover:text-white">
-              {pt.extra_label_2 || 'Admin Console'}
-            </Link>
           </div>
         </div>
       </div>

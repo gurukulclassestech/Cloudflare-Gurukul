@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   Copy,
@@ -184,7 +183,7 @@ export function SeoBillLockScreen({ site }: { site: SiteSettings }) {
             </div>
           )}
 
-          {/* Contact & Discreet Admin Sign-In */}
+          {/* Support Contact */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-500">
             {site.phone ? (
               <a
@@ -197,12 +196,6 @@ export function SeoBillLockScreen({ site }: { site: SiteSettings }) {
             ) : (
               <span>Contact website administrator for invoice settlement</span>
             )}
-            <Link
-              to="/login"
-              className="font-medium text-slate-400 transition hover:text-[#122B5C]"
-            >
-              Admin Sign In
-            </Link>
           </div>
         </div>
       </div>
